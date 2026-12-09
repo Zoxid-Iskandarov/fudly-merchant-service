@@ -1,0 +1,166 @@
+package com.fudly.merchant.branch.application;
+
+import com.fudly.merchant.branch.domain.exception.BranchNotEditableException;
+import com.fudly.merchant.branch.domain.exception.BranchNotFoundException;
+import com.fudly.merchant.branch.domain.exception.BranchStatusNotAllowedException;
+import com.fudly.merchant.branch.domain.exception.InvalidBranchStatusTransitionException;
+import com.fudly.merchant.merchant.domain.exception.MerchantAccessDeniedException;
+import com.fudly.merchant.merchant.domain.exception.MerchantNotActiveException;
+import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
+import com.fudly.merchant.branch.domain.model.Branch;
+import com.fudly.merchant.branch.domain.model.BranchStatus;
+import com.fudly.merchant.merchant.domain.model.Merchant;
+import com.fudly.merchant.branch.domain.repository.BranchRepository;
+import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
+import com.fudly.merchant.branch.api.dto.BranchResponse;
+import com.fudly.merchant.branch.api.dto.CreateBranchRequest;
+import com.fudly.merchant.branch.api.dto.UpdateBranchRequest;
+import com.fudly.merchant.branch.api.mapper.BranchMapper;
+import com.fudly.merchant.access.BranchAccessService;
+import com.fudly.merchant.access.MerchantVisibilityService;
+import com.fudly.merchant.shared.security.CurrentUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BranchService {
+    private final BranchRepository branchRepository;
+    private final MerchantRepository merchantRepository;
+    private final BranchAccessService branchAccessService;
+    private final MerchantVisibilityService merchantVisibilityService;
+    private final BranchMapper branchMapper;
+
+    public List<BranchResponse> getBranchesByMerchantId(UUID merchantId, CurrentUser viewer) {
+        Merchant merchant = getMerchantOrThrow(merchantId);
+        merchantVisibilityService.assertMerchantVisible(merchant, viewer);
+
+        boolean includeClosed = merchantVisibilityService.canSeeClosedBranches(merchant, viewer);
+
+        return branchRepository.findAllByMerchantIdOrderByCreatedAtAsc(merchant.getId())
+                .stream()
+                .filter(branch -> includeClosed || branch.getStatus() != BranchStatus.CLOSED)
+                .map(branchMapper::toResponse)
+                .toList();
+    }
+
+    public BranchResponse getBranchById(UUID branchId, CurrentUser viewer) {
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        merchantVisibilityService.assertBranchVisible(branch, viewer);
+
+        return branchMapper.toResponse(branch);
+    }
+
+    @Transactional
+    public BranchResponse createBranch(UUID merchantId, CreateBranchRequest request, UUID ownerId) {
+        Merchant merchant = getMerchantOrThrow(merchantId);
+        assertOwner(merchant, ownerId);
+        assertMerchantActive(merchant);
+
+        Branch branch = branchMapper.toEntity(request);
+        branch.setMerchant(merchant);
+        branch.setStatus(BranchStatus.OPEN);
+
+        return branchMapper.toResponse(branchRepository.save(branch));
+    }
+
+    @Transactional
+    public BranchResponse updateBranch(UUID branchId, UpdateBranchRequest request, UUID ownerId) {
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        branchAccessService.assertOwnerOf(branch, ownerId);
+        assertMerchantActive(branch.getMerchant());
+        assertBranchEditable(branch);
+
+        branchMapper.updateEntity(request, branch);
+
+        return branchMapper.toResponse(branchRepository.save(branch));
+    }
+
+    @Transactional
+    public BranchResponse updateBranchStatusAsOwnerOrStaff(UUID branchId, BranchStatus targetStatus, UUID userId) {
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        branchAccessService.assertOwnerOrStaffOf(branch, userId);
+        assertStatusAllowedForUpdate(branch, targetStatus);
+        assertOpeningAllowed(branch, targetStatus);
+
+        return changeStatus(branch, targetStatus, current -> current.canTransitionTo(targetStatus));
+    }
+
+    @Transactional
+    public BranchResponse closeBranchAsOwner(UUID branchId, UUID ownerId) {
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        branchAccessService.assertOwnerOf(branch, ownerId);
+
+        return changeStatus(branch, BranchStatus.CLOSED, BranchStatus::canBeClosedByOwner);
+    }
+
+    private BranchResponse changeStatus(Branch branch, BranchStatus targetStatus, Predicate<BranchStatus> transitionRule) {
+        BranchStatus currentStatus = branch.getStatus();
+
+        if (currentStatus == targetStatus) {
+            return branchMapper.toResponse(branch);
+        }
+
+        if (!transitionRule.test(currentStatus)) {
+            throw new InvalidBranchStatusTransitionException(branch.getId(), currentStatus, targetStatus);
+        }
+
+        branch.setStatus(targetStatus);
+        return branchMapper.toResponse(branchRepository.save(branch));
+    }
+
+    private void assertStatusAllowedForUpdate(Branch branch, BranchStatus targetStatus) {
+        if (targetStatus.canBeSetByStatusUpdate()) {
+            return;
+        }
+
+        throw new BranchStatusNotAllowedException(branch.getId(), targetStatus);
+    }
+
+    private void assertOpeningAllowed(Branch branch, BranchStatus targetStatus) {
+        if (targetStatus != BranchStatus.OPEN) {
+            return;
+        }
+
+        assertMerchantActive(branch.getMerchant());
+    }
+
+    private Branch getBranchWithMerchantOrThrow(UUID branchId) {
+        return branchRepository.findWithMerchantById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+    }
+
+    private Merchant getMerchantOrThrow(UUID merchantId) {
+        return merchantRepository.findById(merchantId)
+                .orElseThrow(() -> new MerchantNotFoundException(merchantId));
+    }
+
+    private void assertOwner(Merchant merchant, UUID ownerId) {
+        if (!Objects.equals(merchant.getOwnerId(), ownerId)) {
+            throw new MerchantAccessDeniedException(merchant.getId());
+        }
+    }
+
+    private void assertMerchantActive(Merchant merchant) {
+        if (merchant.getStatus().isActive()) {
+            return;
+        }
+
+        throw new MerchantNotActiveException(merchant.getId(), merchant.getStatus());
+    }
+
+    private void assertBranchEditable(Branch branch) {
+        if (branch.getStatus().isEditable()) {
+            return;
+        }
+
+        throw new BranchNotEditableException(branch.getId(), branch.getStatus());
+    }
+}

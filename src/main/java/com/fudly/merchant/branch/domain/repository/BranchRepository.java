@@ -1,0 +1,23 @@
+package com.fudly.merchant.branch.domain.repository;
+
+import com.fudly.merchant.branch.domain.model.Branch;
+import com.fudly.merchant.branch.domain.model.BranchStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface BranchRepository extends JpaRepository<Branch, UUID> {
+
+    @EntityGraph(attributePaths = "merchant")
+    Optional<Branch> findWithMerchantById(UUID branchId);
+
+    List<Branch> findAllByMerchantIdOrderByCreatedAtAsc(UUID merchantId);
+
+    List<Branch> findAllByMerchantIdAndStatusIn(UUID merchantId, Collection<BranchStatus> statuses);
+}

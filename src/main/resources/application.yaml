@@ -1,0 +1,19 @@
+server:
+  port: 7000
+spring:
+  application:
+    name: merchant-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9090/realms/fudly
+  datasource:
+    url: jdbc:postgresql://localhost:5432/merchant_db
+    username: postgres
+    password: postgres
+  jpa:
+    open-in-view: false
+    show-sql: true
+    hibernate:
+      ddl-auto: validate
