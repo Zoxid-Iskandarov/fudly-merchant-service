@@ -9,6 +9,7 @@ import com.fudly.merchant.merchant.domain.exception.MerchantNotActiveException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
 import com.fudly.merchant.branch.domain.model.BranchStatus;
+import com.fudly.merchant.branch.domain.model.OpeningHours;
 import com.fudly.merchant.merchant.domain.model.Merchant;
 import com.fudly.merchant.branch.domain.repository.BranchRepository;
 import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
@@ -23,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,6 +69,7 @@ public class BranchService {
         Branch branch = branchMapper.toEntity(request);
         branch.setMerchant(merchant);
         branch.setStatus(BranchStatus.OPEN);
+        normalizeSchedule(branch, request.open24x7(), request.openingHours());
 
         return branchMapper.toResponse(branchRepository.save(branch));
     }
@@ -79,6 +82,7 @@ public class BranchService {
         assertBranchEditable(branch);
 
         branchMapper.updateEntity(request, branch);
+        normalizeSchedule(branch, request.open24x7(), request.openingHours());
 
         return branchMapper.toResponse(branchRepository.save(branch));
     }
@@ -167,5 +171,22 @@ public class BranchService {
         }
 
         throw new BranchNotEditableException(branch.getId(), branch.getStatus());
+    }
+
+    private void normalizeSchedule(Branch branch, boolean open24x7, List<OpeningHours> openingHours) {
+        if (open24x7) {
+            branch.setOpeningHours(List.of());
+            return;
+        }
+
+        if (openingHours != null) {
+            branch.setOpeningHours(sorted(openingHours));
+        }
+    }
+
+    private List<OpeningHours> sorted(List<OpeningHours> openingHours) {
+        return openingHours.stream()
+                .sorted(Comparator.comparing(OpeningHours::dayOfWeek).thenComparing(OpeningHours::opensAt))
+                .toList();
     }
 }

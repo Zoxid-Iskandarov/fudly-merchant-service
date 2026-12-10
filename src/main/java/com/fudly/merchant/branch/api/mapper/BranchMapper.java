@@ -14,6 +14,7 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 public interface BranchMapper {
 
     @Mapping(target = "merchantId", source = "merchant.id")
+    @Mapping(target = "openNow", expression = "java(branch.openNow())")
     BranchResponse toResponse(Branch branch);
 
     @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -21,6 +22,7 @@ public interface BranchMapper {
     @Mapping(target = "latitude", source = "latitude")
     @Mapping(target = "longitude", source = "longitude")
     @Mapping(target = "timezone", source = "timezone", defaultExpression = "java(Branch.DEFAULT_TIMEZONE)")
+    @Mapping(target = "open24x7", source = "open24x7")
     @Mapping(target = "openingHours", source = "openingHours")
     Branch toEntity(CreateBranchRequest request);
 
@@ -29,6 +31,7 @@ public interface BranchMapper {
     @Mapping(target = "latitude", source = "latitude")
     @Mapping(target = "longitude", source = "longitude")
     @Mapping(target = "timezone", source = "timezone")
+    @Mapping(target = "open24x7", source = "open24x7")
     @Mapping(target = "openingHours", source = "openingHours")
     void updateEntity(UpdateBranchRequest request, @MappingTarget Branch branch);
 }

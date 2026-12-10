@@ -13,6 +13,8 @@ public record BranchResponse(
         Double latitude,
         Double longitude,
         String timezone,
+        boolean open24x7,
+        Boolean openNow,
         List<OpeningHours> openingHours,
         BranchStatus status) {
 }
