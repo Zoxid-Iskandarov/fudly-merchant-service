@@ -14,6 +14,7 @@ import com.fudly.merchant.branch.domain.repository.BranchStaffRepository;
 import com.fudly.merchant.branch.api.dto.BranchStaffResponse;
 import com.fudly.merchant.branch.api.mapper.BranchStaffMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +55,15 @@ public class BranchStaffService {
         branchStaff.setBranch(branch);
         branchStaff.setUserId(userId);
 
-        return branchStaffMapper.toResponse(branchStaffRepository.save(branchStaff));
+        return branchStaffMapper.toResponse(saveStaffOrThrow(branchStaff, branchId, userId));
+    }
+
+    private BranchStaff saveStaffOrThrow(BranchStaff branchStaff, UUID branchId, UUID userId) {
+        try {
+            return branchStaffRepository.saveAndFlush(branchStaff);
+        } catch (DataIntegrityViolationException exception) {
+            throw new BranchStaffAlreadyExistsException(branchId, userId);
+        }
     }
 
     @Transactional
