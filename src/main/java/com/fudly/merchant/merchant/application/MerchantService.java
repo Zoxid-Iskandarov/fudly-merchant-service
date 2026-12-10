@@ -83,14 +83,14 @@ public class MerchantService {
 
     @Transactional
     public MerchantResponse updateMerchantStatusAsAdmin(UUID merchantId, MerchantStatus targetStatus) {
-        Merchant merchant = getMerchantOrThrow(merchantId);
+        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
 
         return changeStatus(merchant, targetStatus, current -> current.canTransitionTo(targetStatus));
     }
 
     @Transactional
     public MerchantResponse closeMerchantAsOwner(UUID merchantId, UUID ownerId) {
-        Merchant merchant = getMerchantOrThrow(merchantId);
+        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
         assertOwner(merchant, ownerId);
 
         return changeStatus(merchant, MerchantStatus.CLOSED, MerchantStatus::canBeClosedByOwner);
@@ -125,6 +125,11 @@ public class MerchantService {
 
     private Merchant getMerchantOrThrow(UUID merchantId) {
         return merchantRepository.findById(merchantId)
+                .orElseThrow(() -> new MerchantNotFoundException(merchantId));
+    }
+
+    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
+        return merchantRepository.findWithLockById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
     }
 

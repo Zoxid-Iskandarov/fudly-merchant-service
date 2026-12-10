@@ -60,7 +60,7 @@ public class BranchService {
 
     @Transactional
     public BranchResponse createBranch(UUID merchantId, CreateBranchRequest request, UUID ownerId) {
-        Merchant merchant = getMerchantOrThrow(merchantId);
+        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
         assertOwner(merchant, ownerId);
         assertMerchantActive(merchant);
 
@@ -139,6 +139,11 @@ public class BranchService {
 
     private Merchant getMerchantOrThrow(UUID merchantId) {
         return merchantRepository.findById(merchantId)
+                .orElseThrow(() -> new MerchantNotFoundException(merchantId));
+    }
+
+    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
+        return merchantRepository.findWithLockById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
     }
 
