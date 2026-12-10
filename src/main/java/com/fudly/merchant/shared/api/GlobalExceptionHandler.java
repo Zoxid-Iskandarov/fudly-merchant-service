@@ -6,6 +6,7 @@ import com.fudly.merchant.shared.exception.ForbiddenException;
 import com.fudly.merchant.shared.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,6 +46,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException exception) {
         return problem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleOptimisticLock(OptimisticLockingFailureException exception) {
+        log.warn("Concurrent modification detected", exception);
+
+        return problem(HttpStatus.CONFLICT, "Resource was modified concurrently, retry the request");
     }
 
     @ExceptionHandler(Exception.class)
