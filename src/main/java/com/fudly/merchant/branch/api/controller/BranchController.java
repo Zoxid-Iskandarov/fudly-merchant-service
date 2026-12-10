@@ -56,6 +56,12 @@ public class BranchController {
                 .body(response);
     }
 
+    @GetMapping("/branches/mine")
+    @PreAuthorize("hasRole('MERCHANT_STAFF')")
+    public List<BranchResponse> getMyBranches(@AuthenticationPrincipal Jwt jwt) {
+        return branchService.getBranchesByStaffId(CurrentUserProvider.getUserId(jwt));
+    }
+
     @GetMapping("/branches/{branchId}")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'MERCHANT_STAFF', 'MERCHANT_OWNER', 'ADMIN')")
     public BranchResponse getBranchById(

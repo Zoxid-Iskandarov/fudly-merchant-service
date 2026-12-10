@@ -60,6 +60,13 @@ public class BranchService {
         return branchMapper.toResponse(branch);
     }
 
+    public List<BranchResponse> getBranchesByStaffId(UUID staffId) {
+        return branchRepository.findAllByStaffUserId(staffId)
+                .stream()
+                .map(branchMapper::toResponse)
+                .toList();
+    }
+
     @Transactional
     public BranchResponse createBranch(UUID merchantId, CreateBranchRequest request, UUID ownerId) {
         Merchant merchant = getMerchantWithLockOrThrow(merchantId);
