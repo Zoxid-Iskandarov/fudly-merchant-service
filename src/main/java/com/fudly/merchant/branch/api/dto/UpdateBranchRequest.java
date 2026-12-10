@@ -25,6 +25,7 @@ public record UpdateBranchRequest(
         @DecimalMax("180.0")
         Double longitude,
 
+        @NotBlank
         @Size(max = 50)
         String timezone,
 

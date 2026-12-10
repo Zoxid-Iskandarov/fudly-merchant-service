@@ -24,7 +24,7 @@ public interface BranchMapper {
     @Mapping(target = "openingHours", source = "openingHours")
     Branch toEntity(CreateBranchRequest request);
 
-    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "address", source = "address")
     @Mapping(target = "latitude", source = "latitude")
     @Mapping(target = "longitude", source = "longitude")
