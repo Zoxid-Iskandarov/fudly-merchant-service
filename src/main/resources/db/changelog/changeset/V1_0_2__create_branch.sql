@@ -6,6 +6,7 @@ CREATE TABLE branch
     latitude      DOUBLE PRECISION NOT NULL,
     longitude     DOUBLE PRECISION NOT NULL,
     timezone      VARCHAR(50)      NOT NULL DEFAULT 'Asia/Tashkent',
+    open24x7      BOOLEAN          NOT NULL DEFAULT FALSE,
     opening_hours JSONB,
     status        VARCHAR(50)      NOT NULL,
     version       BIGINT           NOT NULL DEFAULT 0,

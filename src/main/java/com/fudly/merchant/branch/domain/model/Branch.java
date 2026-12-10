@@ -12,6 +12,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,6 +45,9 @@ public class Branch {
     @Column(name = "opening_hours", columnDefinition = "jsonb")
     private List<OpeningHours> openingHours;
 
+    @Column(name = "open24x7", nullable = false)
+    private boolean open24x7;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private BranchStatus status;
@@ -61,4 +66,29 @@ public class Branch {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public Boolean openAt(ZonedDateTime now) {
+        if (status != BranchStatus.OPEN) {
+            return false;
+        }
+
+        if (open24x7) {
+            return true;
+        }
+
+        if (openingHours == null || openingHours.isEmpty()) {
+            return null;
+        }
+
+        int minuteOfWeek = (now.getDayOfWeek().getValue() - 1) * OpeningHours.MINUTES_PER_DAY
+                + now.getHour() * 60
+                + now.getMinute();
+
+        return openingHours.stream()
+                .anyMatch(hours -> hours.covers(minuteOfWeek));
+    }
+
+    public Boolean openNow() {
+        return openAt(ZonedDateTime.now(ZoneId.of(timezone)));
+    }
 }
