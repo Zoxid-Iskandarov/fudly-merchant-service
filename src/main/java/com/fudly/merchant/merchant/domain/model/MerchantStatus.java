@@ -47,11 +47,4 @@ public enum MerchantStatus {
             case PENDING_VERIFICATION, SUSPENDED, REJECTED -> false;
         };
     }
-
-    public boolean canBeClosedByOwner() {
-        return switch (this) {
-            case PENDING_VERIFICATION, ACTIVE, SUSPENDED -> true;
-            case REJECTED, CLOSED -> false;
-        };
-    }
 }

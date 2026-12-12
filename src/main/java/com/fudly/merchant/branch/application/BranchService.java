@@ -32,7 +32,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
@@ -107,7 +106,7 @@ public class BranchService {
         assertStatusAllowedForUpdate(branch, targetStatus);
         assertOpeningAllowed(branch, targetStatus);
 
-        return changeStatus(branch, targetStatus, current -> current.canTransitionTo(targetStatus));
+        return changeStatus(branch, targetStatus);
     }
 
     @Transactional
@@ -115,17 +114,17 @@ public class BranchService {
         Branch branch = getBranchWithMerchantOrThrow(branchId);
         branchAccessService.assertOwnerOf(branch, ownerId);
 
-        return changeStatus(branch, BranchStatus.CLOSED, BranchStatus::canBeClosedByOwner);
+        return changeStatus(branch, BranchStatus.CLOSED);
     }
 
-    private BranchResponse changeStatus(Branch branch, BranchStatus targetStatus, Predicate<BranchStatus> transitionRule) {
+    private BranchResponse changeStatus(Branch branch, BranchStatus targetStatus) {
         BranchStatus currentStatus = branch.getStatus();
 
         if (currentStatus == targetStatus) {
             return branchMapper.toResponse(branch);
         }
 
-        if (!transitionRule.test(currentStatus)) {
+        if (!currentStatus.canTransitionTo(targetStatus)) {
             throw new InvalidBranchStatusTransitionException(branch.getId(), currentStatus, targetStatus);
         }
 

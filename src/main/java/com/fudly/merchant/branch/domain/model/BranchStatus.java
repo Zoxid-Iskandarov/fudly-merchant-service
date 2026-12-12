@@ -24,13 +24,6 @@ public enum BranchStatus {
         };
     }
 
-    public boolean canBeClosedByOwner() {
-        return switch (this) {
-            case OPEN, TEMPORARILY_CLOSED -> true;
-            case CLOSED -> false;
-        };
-    }
-
     public boolean canBeSetByStatusUpdate() {
         return switch (this) {
             case OPEN, TEMPORARILY_CLOSED -> true;

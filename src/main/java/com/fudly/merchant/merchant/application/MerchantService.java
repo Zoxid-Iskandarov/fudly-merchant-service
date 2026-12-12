@@ -28,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
@@ -83,9 +82,7 @@ public class MerchantService {
 
     @Transactional
     public MerchantResponse updateMerchantStatusAsAdmin(UUID merchantId, MerchantStatus targetStatus) {
-        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
-
-        return changeStatus(merchant, targetStatus, current -> current.canTransitionTo(targetStatus));
+        return changeStatus(getMerchantWithLockOrThrow(merchantId), targetStatus);
     }
 
     @Transactional
@@ -93,17 +90,17 @@ public class MerchantService {
         Merchant merchant = getMerchantWithLockOrThrow(merchantId);
         assertOwner(merchant, ownerId);
 
-        return changeStatus(merchant, MerchantStatus.CLOSED, MerchantStatus::canBeClosedByOwner);
+        return changeStatus(merchant, MerchantStatus.CLOSED);
     }
 
-    private MerchantResponse changeStatus(Merchant merchant, MerchantStatus targetStatus, Predicate<MerchantStatus> transitionRule) {
+    private MerchantResponse changeStatus(Merchant merchant, MerchantStatus targetStatus) {
         MerchantStatus currentStatus = merchant.getStatus();
 
         if (currentStatus == targetStatus) {
             return merchantMapper.toResponse(merchant);
         }
 
-        if (!transitionRule.test(currentStatus)) {
+        if (!currentStatus.canTransitionTo(targetStatus)) {
             throw new InvalidMerchantStatusTransitionException(merchant.getId(), currentStatus, targetStatus);
         }
 
