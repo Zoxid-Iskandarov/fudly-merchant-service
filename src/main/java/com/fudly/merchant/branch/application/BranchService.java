@@ -9,9 +9,11 @@ import com.fudly.merchant.merchant.domain.exception.MerchantNotActiveException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
 import com.fudly.merchant.branch.domain.model.BranchStatus;
+import com.fudly.merchant.branch.domain.model.Branch_;
 import com.fudly.merchant.branch.domain.model.OpeningHours;
 import com.fudly.merchant.merchant.domain.model.Merchant;
 import com.fudly.merchant.branch.domain.repository.BranchRepository;
+import com.fudly.merchant.branch.domain.repository.specification.BranchSpecifications;
 import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
 import com.fudly.merchant.branch.api.dto.BranchResponse;
 import com.fudly.merchant.branch.api.dto.CreateBranchRequest;
@@ -21,6 +23,8 @@ import com.fudly.merchant.access.BranchAccessService;
 import com.fudly.merchant.access.MerchantVisibilityService;
 import com.fudly.merchant.shared.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,11 +48,13 @@ public class BranchService {
         Merchant merchant = getMerchantOrThrow(merchantId);
         merchantVisibilityService.assertMerchantVisible(merchant, viewer);
 
-        boolean includeClosed = merchantVisibilityService.canSeeClosedBranches(merchant, viewer);
+        Specification<Branch> specification = BranchSpecifications.belongsToMerchant(merchant.getId());
+        if (!merchantVisibilityService.canSeeClosedBranches(merchant, viewer)) {
+            specification = specification.and(BranchSpecifications.excludesStatus(BranchStatus.CLOSED));
+        }
 
-        return branchRepository.findAllByMerchantIdOrderByCreatedAtAsc(merchant.getId())
+        return branchRepository.findAll(specification, Sort.by(Sort.Direction.ASC, Branch_.CREATED_AT, Branch_.ID))
                 .stream()
-                .filter(branch -> includeClosed || branch.getStatus() != BranchStatus.CLOSED)
                 .map(branchMapper::toResponse)
                 .toList();
     }
