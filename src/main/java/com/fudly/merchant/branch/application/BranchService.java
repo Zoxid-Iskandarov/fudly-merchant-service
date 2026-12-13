@@ -88,9 +88,10 @@ public class BranchService {
 
     @Transactional
     public BranchResponse updateBranch(UUID branchId, UpdateBranchRequest request, UUID ownerId) {
-        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        Branch branch = getBranchOrThrow(branchId);
+        Merchant merchant = getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOf(branch, ownerId);
-        assertMerchantActive(branch.getMerchant());
+        assertMerchantActive(merchant);
         assertBranchEditable(branch);
 
         branchMapper.updateEntity(request, branch);
@@ -101,17 +102,19 @@ public class BranchService {
 
     @Transactional
     public BranchResponse updateBranchStatusAsOwnerOrStaff(UUID branchId, BranchStatus targetStatus, UUID userId) {
-        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        Branch branch = getBranchOrThrow(branchId);
+        Merchant merchant = getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOrStaffOf(branch, userId);
         assertStatusAllowedForUpdate(branch, targetStatus);
-        assertOpeningAllowed(branch, targetStatus);
+        assertOpeningAllowed(merchant, targetStatus);
 
         return changeStatus(branch, targetStatus);
     }
 
     @Transactional
     public BranchResponse closeBranchAsOwner(UUID branchId, UUID ownerId) {
-        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        Branch branch = getBranchOrThrow(branchId);
+        getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOf(branch, ownerId);
 
         return changeStatus(branch, BranchStatus.CLOSED);
@@ -140,12 +143,17 @@ public class BranchService {
         throw new BranchStatusNotAllowedException(branch.getId(), targetStatus);
     }
 
-    private void assertOpeningAllowed(Branch branch, BranchStatus targetStatus) {
+    private void assertOpeningAllowed(Merchant merchant, BranchStatus targetStatus) {
         if (targetStatus != BranchStatus.OPEN) {
             return;
         }
 
-        assertMerchantActive(branch.getMerchant());
+        assertMerchantActive(merchant);
+    }
+
+    private Branch getBranchOrThrow(UUID branchId) {
+        return branchRepository.findById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
     }
 
     private Branch getBranchWithMerchantOrThrow(UUID branchId) {
@@ -153,13 +161,17 @@ public class BranchService {
                 .orElseThrow(() -> new BranchNotFoundException(branchId));
     }
 
-    private Merchant getMerchantOrThrow(UUID merchantId) {
-        return merchantRepository.findById(merchantId)
+    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
+        return merchantRepository.findWithLockById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
     }
 
-    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
-        return merchantRepository.findWithLockById(merchantId)
+    private Merchant getMerchantWithLockOrThrow(Branch branch) {
+        return getMerchantWithLockOrThrow(branch.getMerchant().getId());
+    }
+
+    private Merchant getMerchantOrThrow(UUID merchantId) {
+        return merchantRepository.findById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
     }
 

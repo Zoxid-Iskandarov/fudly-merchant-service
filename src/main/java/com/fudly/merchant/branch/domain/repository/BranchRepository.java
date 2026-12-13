@@ -20,6 +20,13 @@ public interface BranchRepository extends JpaRepository<Branch, UUID>, JpaSpecif
     @EntityGraph(attributePaths = "merchant")
     Optional<Branch> findWithMerchantById(UUID branchId);
 
+    @Query("""
+            select branch.merchant.id
+            from Branch branch
+            where branch.id = :branchId
+            """)
+    Optional<UUID> findMerchantIdById(@Param("branchId") UUID branchId);
+
     List<Branch> findAllByMerchantIdAndStatusIn(UUID merchantId, Collection<BranchStatus> statuses);
 
     @Query("""

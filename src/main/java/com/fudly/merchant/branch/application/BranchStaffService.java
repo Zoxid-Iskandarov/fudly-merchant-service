@@ -6,9 +6,11 @@ import com.fudly.merchant.branch.domain.exception.BranchNotFoundException;
 import com.fudly.merchant.branch.domain.exception.BranchStaffAlreadyExistsException;
 import com.fudly.merchant.branch.domain.exception.BranchStaffNotFoundException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotActiveException;
+import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
 import com.fudly.merchant.branch.domain.model.BranchStaff;
 import com.fudly.merchant.merchant.domain.model.Merchant;
+import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
 import com.fudly.merchant.branch.domain.repository.BranchRepository;
 import com.fudly.merchant.branch.domain.repository.BranchStaffRepository;
 import com.fudly.merchant.branch.api.dto.BranchStaffResponse;
@@ -27,6 +29,7 @@ import java.util.UUID;
 public class BranchStaffService {
     private final BranchRepository branchRepository;
     private final BranchStaffRepository branchStaffRepository;
+    private final MerchantRepository merchantRepository;
     private final BranchAccessService branchAccessService;
     private final BranchStaffMapper branchStaffMapper;
 
@@ -42,9 +45,13 @@ public class BranchStaffService {
 
     @Transactional
     public BranchStaffResponse addStaff(UUID branchId, UUID userId, UUID ownerId) {
+        UUID merchantId = branchRepository.findMerchantIdById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
+
         Branch branch = getBranchWithMerchantOrThrow(branchId);
         branchAccessService.assertOwnerOf(branch, ownerId);
-        assertMerchantActive(branch.getMerchant());
+        assertMerchantActive(merchant);
         assertBranchEditable(branch);
 
         if (branchStaffRepository.existsByBranchIdAndUserId(branchId, userId)) {
@@ -80,6 +87,11 @@ public class BranchStaffService {
     private Branch getBranchWithMerchantOrThrow(UUID branchId) {
         return branchRepository.findWithMerchantById(branchId)
                 .orElseThrow(() -> new BranchNotFoundException(branchId));
+    }
+
+    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
+        return merchantRepository.findWithLockById(merchantId)
+                .orElseThrow(() -> new MerchantNotFoundException(merchantId));
     }
 
     private void assertMerchantActive(Merchant merchant) {
