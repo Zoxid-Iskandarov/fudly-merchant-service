@@ -1,1 +1,3 @@
 rootProject.name = 'merchant-service'
+
+includeBuild('../../libs/common-events')
