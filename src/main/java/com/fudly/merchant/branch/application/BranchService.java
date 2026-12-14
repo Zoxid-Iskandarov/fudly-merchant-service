@@ -21,6 +21,8 @@ import com.fudly.merchant.branch.api.dto.UpdateBranchRequest;
 import com.fudly.merchant.branch.api.mapper.BranchMapper;
 import com.fudly.merchant.access.BranchAccessService;
 import com.fudly.merchant.access.MerchantVisibilityService;
+import com.fudly.merchant.shared.outbox.BranchEventMapper;
+import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
 import com.fudly.merchant.shared.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -42,6 +44,8 @@ public class BranchService {
     private final BranchAccessService branchAccessService;
     private final MerchantVisibilityService merchantVisibilityService;
     private final BranchMapper branchMapper;
+    private final OutboxEventPublisher outboxEventPublisher;
+    private final BranchEventMapper branchEventMapper;
 
     public List<BranchResponse> getBranchesByMerchantId(UUID merchantId, CurrentUser viewer) {
         Merchant merchant = getMerchantOrThrow(merchantId);
@@ -83,7 +87,7 @@ public class BranchService {
         branch.setStatus(BranchStatus.OPEN);
         normalizeSchedule(branch, request.open24x7(), request.openingHours());
 
-        return branchMapper.toResponse(branchRepository.save(branch));
+        return publishAndMap(branchRepository.save(branch));
     }
 
     @Transactional
@@ -97,7 +101,7 @@ public class BranchService {
         branchMapper.updateEntity(request, branch);
         normalizeSchedule(branch, request.open24x7(), request.openingHours());
 
-        return branchMapper.toResponse(branchRepository.save(branch));
+        return publishAndMap(branchRepository.save(branch));
     }
 
     @Transactional
@@ -132,7 +136,13 @@ public class BranchService {
         }
 
         branch.setStatus(targetStatus);
-        return branchMapper.toResponse(branchRepository.save(branch));
+        return publishAndMap(branchRepository.save(branch));
+    }
+
+    private BranchResponse publishAndMap(Branch branch) {
+        outboxEventPublisher.publish(branchEventMapper.toEvent(branch));
+
+        return branchMapper.toResponse(branch);
     }
 
     private void assertStatusAllowedForUpdate(Branch branch, BranchStatus targetStatus) {

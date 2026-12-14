@@ -18,6 +18,9 @@ import com.fudly.merchant.shared.api.PageResponse;
 import com.fudly.merchant.merchant.api.dto.UpdateMerchantRequest;
 import com.fudly.merchant.merchant.api.mapper.MerchantMapper;
 import com.fudly.merchant.access.MerchantVisibilityService;
+import com.fudly.merchant.shared.outbox.BranchEventMapper;
+import com.fudly.merchant.shared.outbox.MerchantEventMapper;
+import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
 import com.fudly.merchant.shared.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -37,6 +40,9 @@ public class MerchantService {
     private final BranchRepository branchRepository;
     private final MerchantVisibilityService merchantVisibilityService;
     private final MerchantMapper merchantMapper;
+    private final OutboxEventPublisher outboxEventPublisher;
+    private final MerchantEventMapper merchantEventMapper;
+    private final BranchEventMapper branchEventMapper;
 
     public MerchantResponse getMerchantById(UUID merchantId, CurrentUser viewer) {
         Merchant merchant = getMerchantOrThrow(merchantId);
@@ -76,8 +82,10 @@ public class MerchantService {
         assertEditable(merchant);
 
         merchantMapper.updateEntity(request, merchant);
+        Merchant saved = merchantRepository.save(merchant);
+        publishIfActive(saved);
 
-        return merchantMapper.toResponse(merchantRepository.save(merchant));
+        return merchantMapper.toResponse(saved);
     }
 
     @Transactional
@@ -109,7 +117,12 @@ public class MerchantService {
             closeBranches(merchant.getId());
         }
 
-        return merchantMapper.toResponse(merchantRepository.save(merchant));
+        Merchant saved = merchantRepository.save(merchant);
+        if (shouldPublishStatusChange(currentStatus, targetStatus)) {
+            publish(saved);
+        }
+
+        return merchantMapper.toResponse(saved);
     }
 
     private void closeBranches(UUID merchantId) {
@@ -117,7 +130,26 @@ public class MerchantService {
                 merchantId,
                 List.of(BranchStatus.OPEN, BranchStatus.TEMPORARILY_CLOSED));
 
-        branches.forEach(branch -> branch.setStatus(BranchStatus.CLOSED));
+        for (Branch branch : branches) {
+            branch.setStatus(BranchStatus.CLOSED);
+            outboxEventPublisher.publish(branchEventMapper.toEvent(branch));
+        }
+    }
+
+    private void publishIfActive(Merchant merchant) {
+        if (merchant.getStatus() == MerchantStatus.PENDING_VERIFICATION) {
+            return;
+        }
+
+        publish(merchant);
+    }
+
+    private void publish(Merchant merchant) {
+        outboxEventPublisher.publish(merchantEventMapper.toEvent(merchant));
+    }
+
+    private boolean shouldPublishStatusChange(MerchantStatus currentStatus, MerchantStatus targetStatus) {
+        return currentStatus != MerchantStatus.PENDING_VERIFICATION || targetStatus == MerchantStatus.ACTIVE;
     }
 
     private Merchant getMerchantOrThrow(UUID merchantId) {
