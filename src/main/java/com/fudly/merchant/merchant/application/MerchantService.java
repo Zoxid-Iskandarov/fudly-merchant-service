@@ -17,7 +17,6 @@ import com.fudly.merchant.merchant.api.dto.MerchantResponse;
 import com.fudly.merchant.shared.api.PageResponse;
 import com.fudly.merchant.merchant.api.dto.UpdateMerchantRequest;
 import com.fudly.merchant.merchant.api.mapper.MerchantMapper;
-import com.fudly.merchant.access.MerchantVisibilityService;
 import com.fudly.merchant.shared.outbox.BranchEventMapper;
 import com.fudly.merchant.shared.outbox.MerchantEventMapper;
 import com.fudly.merchant.shared.outbox.OutboxEventPublisher;

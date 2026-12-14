@@ -1,6 +1,5 @@
 package com.fudly.merchant.branch.application;
 
-import com.fudly.merchant.access.BranchAccessService;
 import com.fudly.merchant.branch.domain.exception.BranchNotEditableException;
 import com.fudly.merchant.branch.domain.exception.BranchNotFoundException;
 import com.fudly.merchant.branch.domain.exception.BranchStaffAlreadyExistsException;

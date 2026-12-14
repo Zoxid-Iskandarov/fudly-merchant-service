@@ -1,4 +1,4 @@
-package com.fudly.merchant.access;
+package com.fudly.merchant.branch.application;
 
 import com.fudly.merchant.branch.domain.exception.BranchAccessDeniedException;
 import com.fudly.merchant.branch.domain.model.Branch;
