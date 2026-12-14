@@ -5,3 +5,5 @@ databaseChangeLog:
       file: db/changelog/changeset/V1_0_2__create_branch.sql
   - include:
       file: db/changelog/changeset/V1_0_3__create_branch_staff.sql
+  - include:
+      file: db/changelog/changeset/V1_0_4__create_outbox.sql
