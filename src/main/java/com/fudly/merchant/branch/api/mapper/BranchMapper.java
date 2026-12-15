@@ -5,17 +5,20 @@ import com.fudly.merchant.branch.api.dto.BranchResponse;
 import com.fudly.merchant.branch.api.dto.CreateBranchRequest;
 import com.fudly.merchant.branch.api.dto.UpdateBranchRequest;
 import org.mapstruct.BeanMapping;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
+import java.time.Instant;
+
 @Mapper(componentModel = "spring")
 public interface BranchMapper {
 
     @Mapping(target = "merchantId", source = "merchant.id")
-    @Mapping(target = "openNow", expression = "java(branch.openNow())")
-    BranchResponse toResponse(Branch branch);
+    @Mapping(target = "openNow", expression = "java(branch.openAt(now))")
+    BranchResponse toResponse(Branch branch, @Context Instant now);
 
     @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "address", source = "address")

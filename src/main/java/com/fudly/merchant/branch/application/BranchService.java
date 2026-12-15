@@ -29,6 +29,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -43,6 +45,7 @@ public class BranchService {
     private final BranchAccessService branchAccessService;
     private final MerchantVisibilityService merchantVisibilityService;
     private final BranchMapper branchMapper;
+    private final Clock clock;
     private final OutboxEventPublisher outboxEventPublisher;
     private final BranchEventMapper branchEventMapper;
 
@@ -55,9 +58,10 @@ public class BranchService {
             specification = specification.and(BranchSpecifications.excludesStatus(BranchStatus.CLOSED));
         }
 
+        Instant now = clock.instant();
         return branchRepository.findAll(specification, Sort.by(Sort.Direction.ASC, Branch_.CREATED_AT, Branch_.ID))
                 .stream()
-                .map(branchMapper::toResponse)
+                .map(branch -> branchMapper.toResponse(branch, now))
                 .toList();
     }
 
@@ -65,13 +69,14 @@ public class BranchService {
         Branch branch = getBranchWithMerchantOrThrow(branchId);
         merchantVisibilityService.assertBranchVisible(branch, viewer);
 
-        return branchMapper.toResponse(branch);
+        return toResponse(branch);
     }
 
     public List<BranchResponse> getBranchesByStaffId(UUID staffId) {
+        Instant now = clock.instant();
         return branchRepository.findAllByStaffUserId(staffId)
                 .stream()
-                .map(branchMapper::toResponse)
+                .map(branch -> branchMapper.toResponse(branch, now))
                 .toList();
     }
 
@@ -127,7 +132,7 @@ public class BranchService {
         BranchStatus currentStatus = branch.getStatus();
 
         if (currentStatus == targetStatus) {
-            return branchMapper.toResponse(branch);
+            return toResponse(branch);
         }
 
         if (!currentStatus.canTransitionTo(targetStatus)) {
@@ -141,7 +146,11 @@ public class BranchService {
     private BranchResponse publishAndMap(Branch branch) {
         outboxEventPublisher.publish(branchEventMapper.toEvent(branch));
 
-        return branchMapper.toResponse(branch);
+        return toResponse(branch);
+    }
+
+    private BranchResponse toResponse(Branch branch) {
+        return branchMapper.toResponse(branch, clock.instant());
     }
 
     private void assertStatusAllowedForUpdate(Branch branch, BranchStatus targetStatus) {

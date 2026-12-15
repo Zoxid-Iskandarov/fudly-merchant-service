@@ -88,7 +88,7 @@ public class Branch {
                 .anyMatch(hours -> hours.covers(minuteOfWeek));
     }
 
-    public Boolean openNow() {
-        return openAt(ZonedDateTime.now(ZoneId.of(timezone)));
+    public Boolean openAt(Instant instant) {
+        return openAt(instant.atZone(ZoneId.of(timezone)));
     }
 }
