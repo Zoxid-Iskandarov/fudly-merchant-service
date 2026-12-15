@@ -1,8 +1,8 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '4.2.0'
-	id 'io.spring.dependency-management' version '1.1.7'
-	id 'io.freefair.lombok' version '9.8.3'
+	id 'org.springframework.boot' version "$springBootPluginVersion"
+	id 'io.spring.dependency-management' version "$springDependencyManagementPluginVersion"
+	id 'io.freefair.lombok' version "$lombokPluginVersion"
 }
 
 group = 'com.fudly'
@@ -27,11 +27,11 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
-	implementation 'org.mapstruct:mapstruct:1.6.3'
-	annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
-	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+	implementation "org.mapstruct:mapstruct:$mapstructVersion"
+	annotationProcessor "org.mapstruct:mapstruct-processor:$mapstructVersion"
+	annotationProcessor "org.projectlombok:lombok-mapstruct-binding:$lombokMapstructBindingVersion"
 
-	annotationProcessor 'org.hibernate:hibernate-jpamodelgen:7.4.17.Final'
+	annotationProcessor "org.hibernate:hibernate-jpamodelgen:$hibernateJpamodelgenVersion"
 
 	runtimeOnly 'org.postgresql:postgresql'
 
