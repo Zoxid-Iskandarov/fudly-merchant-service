@@ -55,12 +55,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Resource was modified concurrently, retry the request");
     }
 
-    @ExceptionHandler(Exception.class)
-    public ProblemDetail handleUnexpected(Exception exception) throws Exception {
-        if (exception instanceof AccessDeniedException || exception instanceof AuthenticationException) {
-            throw exception;
-        }
+    @ExceptionHandler(AccessDeniedException.class)
+    public void handleAccessDenied(AccessDeniedException exception) {
+        throw exception;
+    }
 
+    @ExceptionHandler(AuthenticationException.class)
+    public void handleAuthentication(AuthenticationException exception) {
+        throw exception;
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);
 
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
