@@ -1,11 +1,8 @@
 package com.fudly.merchant.branch.application;
 
-import com.fudly.merchant.branch.domain.exception.BranchNotEditableException;
 import com.fudly.merchant.branch.domain.exception.BranchNotFoundException;
 import com.fudly.merchant.branch.domain.exception.BranchStatusNotAllowedException;
 import com.fudly.merchant.branch.domain.exception.InvalidBranchStatusTransitionException;
-import com.fudly.merchant.merchant.domain.exception.MerchantAccessDeniedException;
-import com.fudly.merchant.merchant.domain.exception.MerchantNotActiveException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
 import com.fudly.merchant.branch.domain.model.BranchStatus;
@@ -19,6 +16,7 @@ import com.fudly.merchant.branch.api.dto.BranchResponse;
 import com.fudly.merchant.branch.api.dto.CreateBranchRequest;
 import com.fudly.merchant.branch.api.dto.UpdateBranchRequest;
 import com.fudly.merchant.branch.api.mapper.BranchMapper;
+import com.fudly.merchant.merchant.application.MerchantAccessService;
 import com.fudly.merchant.merchant.application.MerchantVisibilityService;
 import com.fudly.merchant.shared.outbox.BranchEventMapper;
 import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
@@ -33,7 +31,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -43,6 +40,8 @@ public class BranchService {
     private final BranchRepository branchRepository;
     private final MerchantRepository merchantRepository;
     private final BranchAccessService branchAccessService;
+    private final BranchStateGuard branchStateGuard;
+    private final MerchantAccessService merchantAccessService;
     private final MerchantVisibilityService merchantVisibilityService;
     private final BranchMapper branchMapper;
     private final Clock clock;
@@ -66,7 +65,7 @@ public class BranchService {
     }
 
     public BranchResponse getBranchById(UUID branchId, CurrentUser viewer) {
-        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        Branch branch = branchStateGuard.getBranchWithMerchantOrThrow(branchId);
         merchantVisibilityService.assertBranchVisible(branch, viewer);
 
         return toResponse(branch);
@@ -82,9 +81,9 @@ public class BranchService {
 
     @Transactional
     public BranchResponse createBranch(UUID merchantId, CreateBranchRequest request, UUID ownerId) {
-        Merchant merchant = getMerchantWithLockOrThrow(merchantId);
-        assertOwner(merchant, ownerId);
-        assertMerchantActive(merchant);
+        Merchant merchant = branchStateGuard.getMerchantWithLockOrThrow(merchantId);
+        merchantAccessService.assertOwner(merchant, ownerId);
+        branchStateGuard.assertMerchantActive(merchant);
 
         Branch branch = branchMapper.toEntity(request);
         branch.setMerchant(merchant);
@@ -97,10 +96,10 @@ public class BranchService {
     @Transactional
     public BranchResponse updateBranch(UUID branchId, UpdateBranchRequest request, UUID ownerId) {
         Branch branch = getBranchOrThrow(branchId);
-        Merchant merchant = getMerchantWithLockOrThrow(branch);
+        Merchant merchant = branchStateGuard.getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOf(branch, ownerId);
-        assertMerchantActive(merchant);
-        assertBranchEditable(branch);
+        branchStateGuard.assertMerchantActive(merchant);
+        branchStateGuard.assertBranchEditable(branch);
 
         branchMapper.updateEntity(request, branch);
         normalizeSchedule(branch, request.open24x7(), request.openingHours());
@@ -111,7 +110,7 @@ public class BranchService {
     @Transactional
     public BranchResponse updateBranchStatusAsOwnerOrStaff(UUID branchId, BranchStatus targetStatus, UUID userId) {
         Branch branch = getBranchOrThrow(branchId);
-        Merchant merchant = getMerchantWithLockOrThrow(branch);
+        Merchant merchant = branchStateGuard.getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOrStaffOf(branch, userId);
         assertStatusAllowedForUpdate(branch, targetStatus);
         assertOpeningAllowed(merchant, targetStatus);
@@ -122,7 +121,7 @@ public class BranchService {
     @Transactional
     public BranchResponse closeBranchAsOwner(UUID branchId, UUID ownerId) {
         Branch branch = getBranchOrThrow(branchId);
-        getMerchantWithLockOrThrow(branch);
+        branchStateGuard.getMerchantWithLockOrThrow(branch);
         branchAccessService.assertOwnerOf(branch, ownerId);
 
         return changeStatus(branch, BranchStatus.CLOSED);
@@ -166,7 +165,7 @@ public class BranchService {
             return;
         }
 
-        assertMerchantActive(merchant);
+        branchStateGuard.assertMerchantActive(merchant);
     }
 
     private Branch getBranchOrThrow(UUID branchId) {
@@ -174,45 +173,9 @@ public class BranchService {
                 .orElseThrow(() -> new BranchNotFoundException(branchId));
     }
 
-    private Branch getBranchWithMerchantOrThrow(UUID branchId) {
-        return branchRepository.findWithMerchantById(branchId)
-                .orElseThrow(() -> new BranchNotFoundException(branchId));
-    }
-
-    private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
-        return merchantRepository.findWithLockById(merchantId)
-                .orElseThrow(() -> new MerchantNotFoundException(merchantId));
-    }
-
-    private Merchant getMerchantWithLockOrThrow(Branch branch) {
-        return getMerchantWithLockOrThrow(branch.getMerchant().getId());
-    }
-
     private Merchant getMerchantOrThrow(UUID merchantId) {
         return merchantRepository.findById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
-    }
-
-    private void assertOwner(Merchant merchant, UUID ownerId) {
-        if (!Objects.equals(merchant.getOwnerId(), ownerId)) {
-            throw new MerchantAccessDeniedException(merchant.getId());
-        }
-    }
-
-    private void assertMerchantActive(Merchant merchant) {
-        if (merchant.getStatus().isActive()) {
-            return;
-        }
-
-        throw new MerchantNotActiveException(merchant.getId(), merchant.getStatus());
-    }
-
-    private void assertBranchEditable(Branch branch) {
-        if (branch.getStatus().isEditable()) {
-            return;
-        }
-
-        throw new BranchNotEditableException(branch.getId(), branch.getStatus());
     }
 
     private void normalizeSchedule(Branch branch, boolean open24x7, List<OpeningHours> openingHours) {

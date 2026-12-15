@@ -1,7 +1,6 @@
 package com.fudly.merchant.merchant.application;
 
 import com.fudly.merchant.merchant.domain.exception.InvalidMerchantStatusTransitionException;
-import com.fudly.merchant.merchant.domain.exception.MerchantAccessDeniedException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotEditableException;
 import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
@@ -28,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -37,6 +35,7 @@ import java.util.UUID;
 public class MerchantService {
     private final MerchantRepository merchantRepository;
     private final BranchRepository branchRepository;
+    private final MerchantAccessService merchantAccessService;
     private final MerchantVisibilityService merchantVisibilityService;
     private final MerchantMapper merchantMapper;
     private final OutboxEventPublisher outboxEventPublisher;
@@ -77,7 +76,7 @@ public class MerchantService {
     @Transactional
     public MerchantResponse updateMerchant(UUID merchantId, UpdateMerchantRequest request, UUID ownerId) {
         Merchant merchant = getMerchantOrThrow(merchantId);
-        assertOwner(merchant, ownerId);
+        merchantAccessService.assertOwner(merchant, ownerId);
         assertEditable(merchant);
 
         merchantMapper.updateEntity(request, merchant);
@@ -95,7 +94,7 @@ public class MerchantService {
     @Transactional
     public MerchantResponse closeMerchantAsOwner(UUID merchantId, UUID ownerId) {
         Merchant merchant = getMerchantWithLockOrThrow(merchantId);
-        assertOwner(merchant, ownerId);
+        merchantAccessService.assertOwner(merchant, ownerId);
 
         return changeStatus(merchant, MerchantStatus.CLOSED);
     }
@@ -159,12 +158,6 @@ public class MerchantService {
     private Merchant getMerchantWithLockOrThrow(UUID merchantId) {
         return merchantRepository.findWithLockById(merchantId)
                 .orElseThrow(() -> new MerchantNotFoundException(merchantId));
-    }
-
-    private void assertOwner(Merchant merchant, UUID ownerId) {
-        if (!Objects.equals(merchant.getOwnerId(), ownerId)) {
-            throw new MerchantAccessDeniedException(merchant.getId());
-        }
     }
 
     private void assertEditable(Merchant merchant) {
