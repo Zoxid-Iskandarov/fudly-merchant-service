@@ -47,4 +47,11 @@ public enum MerchantStatus {
             case PENDING_VERIFICATION, SUSPENDED, REJECTED -> false;
         };
     }
+
+    public boolean isPublished() {
+        return switch (this) {
+            case PENDING_VERIFICATION, REJECTED -> false;
+            case ACTIVE, SUSPENDED, CLOSED -> true;
+        };
+    }
 }

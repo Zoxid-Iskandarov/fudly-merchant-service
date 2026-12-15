@@ -81,7 +81,7 @@ public class MerchantService {
 
         merchantMapper.updateEntity(request, merchant);
         Merchant saved = merchantRepository.save(merchant);
-        publishIfActive(saved);
+        publishIfPublished(saved, saved.getStatus());
 
         return merchantMapper.toResponse(saved);
     }
@@ -116,9 +116,7 @@ public class MerchantService {
         }
 
         Merchant saved = merchantRepository.save(merchant);
-        if (shouldPublishStatusChange(currentStatus, targetStatus)) {
-            publish(saved);
-        }
+        publishIfPublished(saved, currentStatus);
 
         return merchantMapper.toResponse(saved);
     }
@@ -134,20 +132,14 @@ public class MerchantService {
         }
     }
 
-    private void publishIfActive(Merchant merchant) {
-        if (merchant.getStatus() == MerchantStatus.PENDING_VERIFICATION) {
-            return;
+    private void publishIfPublished(Merchant merchant, MerchantStatus previousStatus) {
+        if (previousStatus.isPublished() || merchant.getStatus() == MerchantStatus.ACTIVE) {
+            publish(merchant);
         }
-
-        publish(merchant);
     }
 
     private void publish(Merchant merchant) {
         outboxEventPublisher.publish(merchantEventMapper.toEvent(merchant));
-    }
-
-    private boolean shouldPublishStatusChange(MerchantStatus currentStatus, MerchantStatus targetStatus) {
-        return currentStatus != MerchantStatus.PENDING_VERIFICATION || targetStatus == MerchantStatus.ACTIVE;
     }
 
     private Merchant getMerchantOrThrow(UUID merchantId) {
