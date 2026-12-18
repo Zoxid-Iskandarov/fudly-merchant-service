@@ -1,3 +1,4 @@
 rootProject.name = 'merchant-service'
 
 includeBuild('../../libs/common-events')
+includeBuild('../../libs/common-security')
