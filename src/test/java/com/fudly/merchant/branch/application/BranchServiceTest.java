@@ -25,7 +25,7 @@ import com.fudly.merchant.merchant.domain.model.MerchantStatus;
 import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
 import com.fudly.merchant.shared.outbox.BranchEventMapper;
 import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
-import com.fudly.merchant.shared.security.CurrentUser;
+import com.fudly.common.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;

@@ -12,7 +12,7 @@ import com.fudly.merchant.merchant.domain.model.MerchantStatus;
 import com.fudly.merchant.merchant.domain.repository.MerchantRepository;
 import com.fudly.merchant.shared.outbox.OutboxEvent;
 import com.fudly.merchant.shared.outbox.OutboxEventRepository;
-import com.fudly.merchant.shared.security.KeycloakJwtConverter;
+import com.fudly.common.security.KeycloakJwtConverter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
