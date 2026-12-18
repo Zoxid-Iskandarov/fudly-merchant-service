@@ -20,7 +20,7 @@ import com.fudly.merchant.merchant.application.MerchantAccessService;
 import com.fudly.merchant.merchant.application.MerchantVisibilityService;
 import com.fudly.merchant.shared.outbox.BranchEventMapper;
 import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
-import com.fudly.merchant.shared.security.CurrentUser;
+import com.fudly.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;

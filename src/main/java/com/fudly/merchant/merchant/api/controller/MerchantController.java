@@ -3,7 +3,7 @@ package com.fudly.merchant.merchant.api.controller;
 import com.fudly.merchant.merchant.api.dto.CreateMerchantRequest;
 import com.fudly.merchant.merchant.api.dto.MerchantResponse;
 import com.fudly.merchant.merchant.api.dto.UpdateMerchantRequest;
-import com.fudly.merchant.shared.security.CurrentUserProvider;
+import com.fudly.common.security.CurrentUserProvider;
 import com.fudly.merchant.merchant.application.MerchantService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

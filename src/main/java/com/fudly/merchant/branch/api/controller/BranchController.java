@@ -4,7 +4,7 @@ import com.fudly.merchant.branch.api.dto.BranchResponse;
 import com.fudly.merchant.branch.api.dto.CreateBranchRequest;
 import com.fudly.merchant.branch.api.dto.UpdateBranchRequest;
 import com.fudly.merchant.branch.api.dto.UpdateBranchStatusRequest;
-import com.fudly.merchant.shared.security.CurrentUserProvider;
+import com.fudly.common.security.CurrentUserProvider;
 import com.fudly.merchant.branch.application.BranchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

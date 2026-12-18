@@ -19,7 +19,7 @@ import com.fudly.merchant.merchant.api.mapper.MerchantMapper;
 import com.fudly.merchant.shared.outbox.BranchEventMapper;
 import com.fudly.merchant.shared.outbox.MerchantEventMapper;
 import com.fudly.merchant.shared.outbox.OutboxEventPublisher;
-import com.fudly.merchant.shared.security.CurrentUser;
+import com.fudly.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

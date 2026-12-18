@@ -1,7 +1,7 @@
 package com.fudly.merchant.branch.api.controller;
 
 import com.fudly.merchant.branch.api.dto.BranchStaffResponse;
-import com.fudly.merchant.shared.security.CurrentUserProvider;
+import com.fudly.common.security.CurrentUserProvider;
 import com.fudly.merchant.branch.application.BranchStaffService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

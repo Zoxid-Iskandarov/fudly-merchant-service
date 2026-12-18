@@ -5,7 +5,7 @@ import com.fudly.merchant.merchant.domain.exception.MerchantNotFoundException;
 import com.fudly.merchant.branch.domain.model.Branch;
 import com.fudly.merchant.merchant.domain.model.Merchant;
 import com.fudly.merchant.branch.domain.repository.BranchStaffRepository;
-import com.fudly.merchant.shared.security.CurrentUser;
+import com.fudly.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
